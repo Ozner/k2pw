@@ -1,0 +1,30 @@
+{% for import in imports %}
+{{ import }}
+{% endfor %}
+
+/**
+ * {{ test_case.name }}
+ * {% if test_case.description %}{{ test_case.description }}{% endif %}
+ * 
+ * Converted from Katalon Studio test case: {{ test_case.id }}
+ * Source: {{ test_case.source_file }}
+ */
+
+test.describe('{{ test_case.name }}', () => {
+  {% if test_case.tags %}
+  // Tags: {{ test_case.tags | join(', ') }}
+  {% endif %}
+  
+  test('{{ test_case.name }}', async ({ page }) => {
+    {% if not steps %}
+    // No test steps found - manual conversion may be required
+    // Original source: {{ test_case.source_file }}
+    {% else %}
+    {% for step in steps %}
+    
+    // {{ step.comment }}
+    {{ step.code }};
+    {% endfor %}
+    {% endif %}
+  });
+});
