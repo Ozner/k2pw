@@ -1,8 +1,8 @@
 """
-Utilidades de mapeo de entorno.
+Environment mapping utilities.
 
-Maneja el mapeo de Perfiles de Ejecución y Variables Globales de Katalon
-a archivos .env para las pruebas de Playwright.
+Handles mapping Katalon Execution Profiles and Global Variables
+to .env files for Playwright tests.
 """
 
 import logging
@@ -17,38 +17,38 @@ logger = logging.getLogger(__name__)
 
 def map_profiles_to_env(profiles: Dict[str, ExecutionProfile], output_dir: Path) -> None:
     """
-    Mapea los perfiles de ejecución de Katalon a archivos .env.
+    Map Katalon execution profiles to .env files.
     
-    Crea archivos .env para cada perfil que contienen las variables globales
-    definidas en ese perfil.
+    Creates .env files for each profile containing the global variables
+    defined in that profile.
     
     Args:
-        profiles: Diccionario de perfiles de ejecución
-        output_dir: Directorio donde se deben crear los archivos .env
+        profiles: Dictionary of execution profiles
+        output_dir: Directory where .env files should be created
     """
     if not profiles:
-        logger.info("No se encontraron perfiles de ejecución para convertir")
+        logger.info("No execution profiles found to convert")
         return
     
     for profile_name, profile in profiles.items():
         env_content = generate_env_content(profile.global_variables)
         
-        # Crea un archivo .env para este perfil
+        # Create .env file for this profile
         env_filename = f".env.{sanitize_filename(profile_name)}"
         env_file = output_dir / env_filename
         
         try:
             env_file.write_text(env_content, encoding='utf-8')
-            logger.info(f"Archivo de entorno creado: {env_file}")
+            logger.info(f"Created environment file: {env_file}")
         except Exception as e:
-            logger.error(f"No se pudo crear el archivo de entorno {env_file}: {str(e)}")
+            logger.error(f"Failed to create environment file {env_file}: {str(e)}")
     
-    # Crea un archivo .env por defecto basado en el primer perfil o en un perfil 'default'
+    # Create a default .env file based on the first profile or a 'default' profile
     default_profile = None
     if 'default' in profiles:
         default_profile = profiles['default']
     elif profiles:
-        # Usa el primer perfil como predeterminado
+        # Use the first profile as default
         default_profile = next(iter(profiles.values()))
     
     if default_profile:
@@ -57,115 +57,115 @@ def map_profiles_to_env(profiles: Dict[str, ExecutionProfile], output_dir: Path)
         
         try:
             default_env_file.write_text(default_env_content, encoding='utf-8')
-            logger.info(f"Archivo de entorno predeterminado creado: {default_env_file}")
+            logger.info(f"Created default environment file: {default_env_file}")
         except Exception as e:
-            logger.error(f"No se pudo crear el archivo de entorno predeterminado: {str(e)}")
+            logger.error(f"Failed to create default environment file: {str(e)}")
 
 
 def extract_global_variables(global_vars: Dict[str, GlobalVariable]) -> Dict[str, Any]:
     """
-    Extrae las variables globales a un diccionario simple de clave-valor.
+    Extract global variables into a simple key-value dictionary.
     
     Args:
-        global_vars: Diccionario de objetos GlobalVariable
+        global_vars: Dictionary of GlobalVariable objects
         
     Returns:
-        Diccionario simple de clave-valor adecuado para variables de entorno
+        Simple key-value dictionary suitable for environment variables
     """
     extracted = {}
     
     for var_name, global_var in global_vars.items():
-        # Sanea el nombre de la variable para el formato de variable de entorno
+        # Sanitize variable name for environment variable format
         env_var_name = sanitize_env_var_name(var_name)
         
-        # Convierte el valor a cadena
+        # Convert value to string
         env_value = convert_to_env_value(global_var.value)
         
         extracted[env_var_name] = env_value
         
-        # Registra la conversión si el nombre fue cambiado
+        # Log conversion if name was changed
         if env_var_name != var_name:
-            logger.debug(f"Variable global '{var_name}' convertida a variable de entorno '{env_var_name}'")
+            logger.debug(f"Converted global variable '{var_name}' to environment variable '{env_var_name}'")
     
     return extracted
 
 
 def generate_env_content(global_variables: Dict[str, Any]) -> str:
     """
-    Genera el contenido del archivo .env a partir de las variables globales.
+    Generate .env file content from global variables.
     
     Args:
-        global_variables: Diccionario de nombres de variables a valores
+        global_variables: Dictionary of variable names to values
         
     Returns:
-        Contenido del archivo .env como cadena
+        .env file content as string
     """
     lines = [
-        "# Variables de entorno generadas desde el proyecto de Katalon Studio",
-        "# Generado por el convertidor k2pw",
+        "# Environment variables generated from Katalon Studio project",
+        "# Generated by k2pw converter",
         ""
     ]
     
     if not global_variables:
         lines.extend([
-            "# No se encontraron variables globales en este perfil",
+            "# No global variables found in this profile",
             ""
         ])
-        return "\\n".join(lines)
+        return "\n".join(lines)
     
-    # Ordena las variables para una salida consistente
+    # Sort variables for consistent output
     sorted_vars = sorted(global_variables.items())
     
     for var_name, value in sorted_vars:
-        # Sanea el nombre de la variable
+        # Sanitize variable name
         env_var_name = sanitize_env_var_name(var_name)
         
-        # Convierte y escapa el valor
+        # Convert and escape value
         env_value = convert_to_env_value(value)
         escaped_value = escape_env_value(env_value)
         
-        # Agrega un comentario si el nombre de la variable fue cambiado
+        # Add comment if variable name was changed
         if env_var_name != var_name:
-            lines.append(f"# Variable original de Katalon: {var_name}")
+            lines.append(f"# Original Katalon variable: {var_name}")
         
         lines.append(f"{env_var_name}={escaped_value}")
-        lines.append("")  # Línea vacía para legibilidad
+        lines.append("")  # Empty line for readability
     
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def sanitize_env_var_name(var_name: str) -> str:
     """
-    Sanea un nombre de variable para su uso como variable de entorno.
+    Sanitize a variable name for use as an environment variable.
     
-    Los nombres de las variables de entorno deben:
-    - Estar en mayúsculas
-    - Contener solo letras, números y guiones bajos
-    - No comenzar con un número
+    Environment variable names should:
+    - Be uppercase
+    - Only contain letters, numbers, and underscores
+    - Not start with a number
     
     Args:
-        var_name: Nombre de la variable original
+        var_name: Original variable name
         
     Returns:
-        Nombre de variable de entorno saneado
+        Sanitized environment variable name
     """
-    # Convierte a mayúsculas
+    # Convert to uppercase
     sanitized = var_name.upper()
     
-    # Reemplaza caracteres no válidos con guiones bajos
+    # Replace invalid characters with underscores
     sanitized = re.sub(r'[^A-Z0-9_]', '_', sanitized)
     
-    # Asegura que no comience con un número
+    # Ensure it doesn't start with a number
     if sanitized and sanitized[0].isdigit():
         sanitized = 'VAR_' + sanitized
     
-    # Elimina guiones bajos consecutivos
+    # Remove consecutive underscores
     sanitized = re.sub(r'_+', '_', sanitized)
     
-    # Elimina guiones bajos al principio/final
+    # Remove leading/trailing underscores
     sanitized = sanitized.strip('_')
     
-    # Asegura que tengamos un nombre válido
+    # Ensure we have a valid name
     if not sanitized or not sanitized.replace('_', '').isalnum():
         sanitized = f"VAR_{hash(var_name) % 10000}"
     
@@ -174,13 +174,13 @@ def sanitize_env_var_name(var_name: str) -> str:
 
 def convert_to_env_value(value: Any) -> str:
     """
-    Convierte un valor a formato de cadena adecuado para variables de entorno.
+    Convert a value to string format suitable for environment variables.
     
     Args:
-        value: Valor a convertir
+        value: Value to convert
         
     Returns:
-        Representación en cadena adecuada para archivos .env
+        String representation suitable for .env files
     """
     if value is None:
         return ""
@@ -191,13 +191,68 @@ def convert_to_env_value(value: Any) -> str:
     elif isinstance(value, str):
         return value
     elif isinstance(value, (list, tuple)):
-        # Convierte arreglos a cadenas separadas por comas
+        # Convert arrays to comma-separated strings
         return ",".join(str(item) for item in value)
     elif isinstance(value, dict):
-        # Convierte objetos a una cadena similar a JSON (simplificado)
+        # Convert objects to JSON-like string (simplified)
         items = [f"{k}:{v}" for k, v in value.items()]
         return ";".join(items)
     else:
+        return str(value)
+
+
+def escape_env_value(value: str) -> str:
+    """
+    Escape environment variable value for .env file format.
+    
+    Args:
+        value: Value to escape
+        
+    Returns:
+        Escaped value safe for .env files
+    """
+    if not value:
+        return value
+    
+    # If value contains spaces, special characters, or quotes, wrap in quotes
+    needs_quotes = any(char in value for char in [' ', '\t', '\n', '"', "'", '#', '=', '$'])
+    
+    if needs_quotes:
+        # Escape internal quotes
+        escaped = value.replace('"', '\\"')
+        return f'"{escaped}"'
+    else:
+        return value
+
+
+def sanitize_filename(filename: str) -> str:
+    """
+    Sanitize a string for use as a filename.
+    
+    Args:
+        filename: Original filename
+        
+    Returns:
+        Sanitized filename safe for filesystem
+    """
+    # Remove or replace invalid characters
+    sanitized = re.sub(r'[<>:"/\\|?*]', '_', filename)
+    
+    # Remove control characters
+    sanitized = ''.join(char for char in sanitized if ord(char) >= 32)
+    
+    # Trim whitespace and dots from ends
+    sanitized = sanitized.strip(' .')
+    
+    # Ensure we have something
+    if not sanitized:
+        sanitized = "profile"
+    
+    # Limit length
+    if len(sanitized) > 100:
+        sanitized = sanitized[:100]
+    
+    return sanitized
         return str(value)
 
 
