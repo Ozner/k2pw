@@ -74,10 +74,12 @@ class TestCaseParser:
                 return None
             
             # Encuentra el archivo .groovy correspondiente
-            groovy_file = tc_file.with_suffix('.groovy')
+            # La estructura es: Test Cases/path/TestName.tc -> Scripts/path/TestName/Script*.groovy
+            groovy_file = self._find_groovy_script(tc_file)
             steps = []
             
-            if groovy_file.exists():
+            if groovy_file and groovy_file.exists():
+                logger.debug(f"Encontrado script Groovy: {groovy_file}")
                 steps = self._parse_groovy_script(groovy_file)
             else:
                 logger.warning(f"No se encontró un archivo .groovy correspondiente para {tc_file}")
@@ -163,7 +165,7 @@ class TestCaseParser:
         
         try:
             content = groovy_file.read_text(encoding='utf-8')
-            lines = content.split('\\n')
+            lines = content.split('\n')
             
             for line_num, line in enumerate(lines, 1):
                 line = line.strip()
@@ -196,45 +198,45 @@ class TestCaseParser:
         # Patrones comunes de palabras clave de WebUI
         webui_patterns = [
             # Operaciones de clic
-            (r'WebUI\\.click\\((.*?)\\)', 'click'),
-            (r'WebUI\\.clickOffset\\((.*?)\\)', 'clickOffset'),
-            (r'WebUI\\.doubleClick\\((.*?)\\)', 'doubleClick'),
-            (r'WebUI\\.rightClick\\((.*?)\\)', 'rightClick'),
+            (r'WebUI\.click\((.*?)\)', 'click'),
+            (r'WebUI\.clickOffset\((.*?)\)', 'clickOffset'),
+            (r'WebUI\.doubleClick\((.*?)\)', 'doubleClick'),
+            (r'WebUI\.rightClick\((.*?)\)', 'rightClick'),
             
             # Operaciones de entrada
-            (r'WebUI\\.setText\\((.*?)\\)', 'setText'),
-            (r'WebUI\\.sendKeys\\((.*?)\\)', 'sendKeys'),
-            (r'WebUI\\.clearText\\((.*?)\\)', 'clearText'),
+            (r'WebUI\.setText\((.*?)\)', 'setText'),
+            (r'WebUI\.sendKeys\((.*?)\)', 'sendKeys'),
+            (r'WebUI\.clearText\((.*?)\)', 'clearText'),
             
             # Navegación
-            (r'WebUI\\.navigateToUrl\\((.*?)\\)', 'navigateToUrl'),
-            (r'WebUI\\.openBrowser\\((.*?)\\)', 'openBrowser'),
-            (r'WebUI\\.closeBrowser\\((.*?)\\)', 'closeBrowser'),
-            (r'WebUI\\.refresh\\((.*?)\\)', 'refresh'),
-            (r'WebUI\\.back\\((.*?)\\)', 'back'),
-            (r'WebUI\\.forward\\((.*?)\\)', 'forward'),
+            (r'WebUI\.navigateToUrl\((.*?)\)', 'navigateToUrl'),
+            (r'WebUI\.openBrowser\((.*?)\)', 'openBrowser'),
+            (r'WebUI\.closeBrowser\((.*?)\)', 'closeBrowser'),
+            (r'WebUI\.refresh\((.*?)\)', 'refresh'),
+            (r'WebUI\.back\((.*?)\)', 'back'),
+            (r'WebUI\.forward\((.*?)\)', 'forward'),
             
             # Verificación
-            (r'WebUI\\.verifyElementPresent\\((.*?)\\)', 'verifyElementPresent'),
-            (r'WebUI\\.verifyElementVisible\\((.*?)\\)', 'verifyElementVisible'),
-            (r'WebUI\\.verifyElementText\\((.*?)\\)', 'verifyElementText'),
-            (r'WebUI\\.verifyTextPresent\\((.*?)\\)', 'verifyTextPresent'),
+            (r'WebUI\.verifyElementPresent\((.*?)\)', 'verifyElementPresent'),
+            (r'WebUI\.verifyElementVisible\((.*?)\)', 'verifyElementVisible'),
+            (r'WebUI\.verifyElementText\((.*?)\)', 'verifyElementText'),
+            (r'WebUI\.verifyTextPresent\((.*?)\)', 'verifyTextPresent'),
             
             # Operaciones de espera
-            (r'WebUI\\.waitForElementPresent\\((.*?)\\)', 'waitForElementPresent'),
-            (r'WebUI\\.waitForElementVisible\\((.*?)\\)', 'waitForElementVisible'),
-            (r'WebUI\\.waitForElementClickable\\((.*?)\\)', 'waitForElementClickable'),
-            (r'WebUI\\.delay\\((.*?)\\)', 'delay'),
+            (r'WebUI\.waitForElementPresent\((.*?)\)', 'waitForElementPresent'),
+            (r'WebUI\.waitForElementVisible\((.*?)\)', 'waitForElementVisible'),
+            (r'WebUI\.waitForElementClickable\((.*?)\)', 'waitForElementClickable'),
+            (r'WebUI\.delay\((.*?)\)', 'delay'),
             
             # Operaciones de selección
-            (r'WebUI\\.selectOptionByIndex\\((.*?)\\)', 'selectOptionByIndex'),
-            (r'WebUI\\.selectOptionByLabel\\((.*?)\\)', 'selectOptionByLabel'),
-            (r'WebUI\\.selectOptionByValue\\((.*?)\\)', 'selectOptionByValue'),
+            (r'WebUI\.selectOptionByIndex\((.*?)\)', 'selectOptionByIndex'),
+            (r'WebUI\.selectOptionByLabel\((.*?)\)', 'selectOptionByLabel'),
+            (r'WebUI\.selectOptionByValue\((.*?)\)', 'selectOptionByValue'),
             
             # Operaciones de desplazamiento
-            (r'WebUI\\.scrollToElement\\((.*?)\\)', 'scrollToElement'),
-            (r'WebUI\\.scrollToTop\\((.*?)\\)', 'scrollToTop'),
-            (r'WebUI\\.scrollToBottom\\((.*?)\\)', 'scrollToBottom'),
+            (r'WebUI\.scrollToElement\((.*?)\)', 'scrollToElement'),
+            (r'WebUI\.scrollToTop\((.*?)\)', 'scrollToTop'),
+            (r'WebUI\.scrollToBottom\((.*?)\)', 'scrollToBottom'),
         ]
         
         for pattern, keyword in webui_patterns:
@@ -247,9 +249,13 @@ class TestCaseParser:
                 # Extrae el ID del objeto si el primer parámetro parece ser findTestObject
                 object_id = None
                 if parameters and isinstance(parameters[0], str):
-                    obj_match = re.search(r'findTestObject\\([\'"]([^\'"]*)[\'"]\\)', parameters[0])
+                    obj_match = re.search(r'findTestObject\([\'"]([^\'"]*)[\'"]', parameters[0])
                     if obj_match:
                         object_id = obj_match.group(1)
+                        # Remueve "Object Repository/" del prefijo si existe
+                        if object_id.startswith('Object Repository/'):
+                            object_id = object_id[len('Object Repository/'):]
+                        logger.debug(f"Extracted object_id: {object_id} from parameter: {parameters[0]}")
                 
                 return TestStep(
                     keyword=keyword,
@@ -345,6 +351,62 @@ class TestCaseParser:
             parts.append(current_part)
         
         return parts
+    
+    def _find_groovy_script(self, tc_file: Path) -> Optional[Path]:
+        """
+        Encuentra el script Groovy correspondiente a un archivo .tc
+        
+        Katalon guarda los scripts en una estructura paralela:
+        - Test Cases/Auth/LoginTest.tc
+        - Scripts/Auth/LoginTest/Script<timestamp>.groovy
+        
+        Args:
+            tc_file: Ruta al archivo .tc
+            
+        Returns:
+            Ruta al script Groovy, o None si no se encuentra
+        """
+        try:
+            # Encuentra la carpeta raíz del proyecto (donde está "Test Cases")
+            project_root = None
+            for parent in tc_file.parents:
+                if (parent / "Test Cases").exists() and (parent / "Scripts").exists():
+                    project_root = parent
+                    break
+            
+            if not project_root:
+                logger.warning(f"No se encontró la raíz del proyecto para {tc_file}")
+                return None
+            
+            # Calcula la ruta relativa desde "Test Cases"
+            test_cases_dir = project_root / "Test Cases"
+            relative_path = tc_file.relative_to(test_cases_dir)
+            
+            # Construye la ruta al directorio del script en "Scripts"
+            # Ejemplo: Auth/LoginTest.tc -> Scripts/Auth/LoginTest/
+            script_dir = project_root / "Scripts" / relative_path.parent / tc_file.stem
+            
+            if not script_dir.exists():
+                logger.debug(f"No existe el directorio de script: {script_dir}")
+                return None
+            
+            # Busca archivos Script*.groovy en el directorio
+            groovy_files = list(script_dir.glob("Script*.groovy"))
+            
+            if not groovy_files:
+                logger.debug(f"No se encontraron archivos Script*.groovy en {script_dir}")
+                return None
+            
+            if len(groovy_files) > 1:
+                logger.warning(f"Se encontraron múltiples scripts Groovy en {script_dir}, usando el más reciente")
+                # Usa el archivo más reciente por timestamp en el nombre
+                groovy_files.sort(key=lambda f: f.stem, reverse=True)
+            
+            return groovy_files[0]
+            
+        except Exception as e:
+            logger.error(f"Error al buscar el script Groovy para {tc_file}: {str(e)}")
+            return None
     
     def _get_relative_path_id(self, tc_file: Path) -> str:
         """

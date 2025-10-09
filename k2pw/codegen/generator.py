@@ -469,6 +469,23 @@ yarn-error.log*
             'comment': f"Original: closeBrowser"
         }
     
+    def _generate_get_text_action(self, step: TestStep, test_object: Optional[TestObject]) -> Dict:
+        """Genera una acción para obtener texto de un elemento."""
+        if test_object:
+            selector = self._generate_selector(test_object)
+            return {
+                'action': 'get_text',
+                'code': f"const text = await page.locator('{selector}').textContent();",
+                'selector': selector,
+                'comment': f"Obtiene el texto de {test_object.id}"
+            }
+        else:
+            return {
+                'action': 'comment',
+                'code': f"// TODO: Implementar getText - objeto de prueba no encontrado",
+                'comment': f"Original: getText"
+            }
+    
     def _group_objects_by_page(self, test_objects: Dict[str, TestObject]) -> Dict[str, List[TestObject]]:
         """Agrupa los objetos de prueba por páginas lógicas basadas en sus rutas."""
         page_groups = {}
@@ -569,8 +586,10 @@ export class {page_name}Page {{
     def _get_test_file_path(self, test_case_id: str) -> Path:
         """Obtiene la ruta de salida para un archivo de prueba basada en el ID del caso de prueba."""
         # Convierte el ID del caso de prueba a una ruta de archivo
-        file_path = test_case_id.replace('/', Path.sep) + '.spec.ts'
-        return Path(file_path)
+        # Usa pathlib para manejar rutas de forma multiplataforma
+        parts = test_case_id.split('/')
+        file_path = Path(*parts).with_suffix('.spec.ts')
+        return file_path
     
     def _get_required_imports(self, test_case: TestCase, project_ir: KatalonProjectIR) -> List[str]:
         """Obtiene las importaciones requeridas para un archivo de prueba."""

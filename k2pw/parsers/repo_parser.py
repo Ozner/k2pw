@@ -118,7 +118,7 @@ class ObjectRepositoryParser:
             # Elimina la extensión .rs y convierte al formato de ID de objeto
             object_id = str(relative_path.with_suffix(''))
             # Reemplaza los separadores de ruta con barras diagonales para mayor consistencia
-            return object_id.replace('\\\\', '/')
+            return object_id.replace('\\', '/')
         except ValueError:
             # Fallback al nombre del archivo si falla el cálculo de la ruta relativa
             return rs_file.stem
@@ -176,7 +176,39 @@ class ObjectRepositoryParser:
         default_method = SelectorType.XPATH
         default_value = "//*"
         
-        # Busca primero el selector en las propiedades
+        # Busca primero en selectorCollection y selectorMethod (estructura Katalon estándar)
+        selector_method_elem = root.find('selectorMethod')
+        selector_collection_elem = root.find('selectorCollection')
+        
+        if selector_method_elem is not None and selector_collection_elem is not None:
+            method_text = selector_method_elem.text
+            if method_text:
+                # Busca el valor correspondiente en selectorCollection
+                for entry in selector_collection_elem.findall('entry'):
+                    key_elem = entry.find('key')
+                    value_elem = entry.find('value')
+                    
+                    if key_elem is not None and value_elem is not None:
+                        if key_elem.text == method_text:
+                            try:
+                                # Mapea los tipos de Katalon a nuestro SelectorType
+                                method_mapping = {
+                                    'XPATH': SelectorType.XPATH,
+                                    'CSS': SelectorType.CSS,
+                                    'ID': SelectorType.ID,
+                                    'NAME': SelectorType.NAME,
+                                    'CLASS_NAME': SelectorType.CLASS_NAME,
+                                    'TAG_NAME': SelectorType.TAG_NAME,
+                                    'LINK_TEXT': SelectorType.LINK_TEXT,
+                                    'PARTIAL_LINK_TEXT': SelectorType.PARTIAL_LINK_TEXT
+                                }
+                                
+                                selector_type = method_mapping.get(method_text, SelectorType.XPATH)
+                                return selector_type, value_elem.text or default_value
+                            except ValueError:
+                                logger.warning(f"Método de selector desconocido: {method_text}")
+        
+        # Busca primero el selector en las propiedades (fallback)
         for prop in properties:
             prop_name_lower = prop.name.lower()
             
